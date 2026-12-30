@@ -1,33 +1,56 @@
-# Local lab: Akeyless Gateway + Postgres (target DB for the dynamic secret).
-# Run from this folder: docker compose --env-file ../.env up -d
+# Task 3: local Akeyless Gateway + PostgreSQL.
+# Run from this folder so the shared root .env is used:
+#   docker compose --env-file ../.env up -d
+# "${VAR:?msg}" makes Compose fail fast if a required value is missing in .env.
 
 services:
   postgres:
-    image: postgres:16.4
+    image: postgres:16-alpine
     container_name: lab-postgres
     environment:
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
-    # Gateway starts only after Postgres accepts connections.
+    networks:
+      - akeyless-lab
+    # The Gateway waits for this check to pass (see depends_on below).
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
       retries: 10
+      start_period: 10s
 
-  gateway:
-    image: akeyless/base:${GATEWAY_IMAGE_TAG:-latest}
+  akeyless-gateway:
+    # EXPERIMENT: current official image, with a dedicated Gateway identity (API key).
+    image: akeyless/gateway:latest
     container_name: lab-akeyless-gateway
     environment:
-      # API-key auth for the Gateway admin identity (verify var names in the Akeyless docs).
-      ADMIN_ACCESS_ID: ${AKEYLESS_ACCESS_ID}
-      ADMIN_ACCESS_KEY: ${AKEYLESS_ACCESS_KEY}
+      # Unique name so this Gateway is easy to find in the shared account's Gateways list.
+      CLUSTER_NAME: ${GATEWAY_CLUSTER_NAME:-avishai-local-gw}
+      # URL the Akeyless console uses to reach this Gateway.
+      CLUSTER_URL: http://localhost:8000
+      # Gateway identity (dedicated API key, separate from the CLI/script key).
+      GATEWAY_ACCESS_ID: ${GATEWAY_ACCESS_ID:?Set GATEWAY_ACCESS_ID in .env}
+      GATEWAY_ACCESS_KEY: ${GATEWAY_ACCESS_KEY:?Set GATEWAY_ACCESS_KEY in .env}
+      # Who may manage this Gateway (create dynamic secrets, etc.). Without this, only the
+      # Gateway's own identity is allowed and the CLI key gets "NotAllowedForThisGateway".
+      # Uses the CLI/script key's Access ID (not a secret) from .env.
+      ALLOWED_ACCESS_PERMISSIONS: '[{"name":"lab-admin","access_id":"${AKEYLESS_ACCESS_ID:?Set AKEYLESS_ACCESS_ID in .env}","permissions":["admin"]}]'
     ports:
-      - "8000:8000" # Gateway configuration / API
-      - "8080:8080" # Gateway console / API
+      - "5696:5696"   # KMIP port, as in the console wizard
+      - "8000:8000"   # Gateway configuration API
+      - "8080:8080"   # Gateway API
+      - "8081:8081"   # Gateway API (secondary)
+      - "18888:18888" # Gateway internal/monitoring port
+    networks:
+      - akeyless-lab
     depends_on:
       postgres:
         condition: service_healthy
+
+networks:
+  akeyless-lab:
+    name: akeyless-lab

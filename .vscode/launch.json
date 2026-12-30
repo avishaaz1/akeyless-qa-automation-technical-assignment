@@ -1,0 +1,55 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      // Runs the "create static secret" spec headed, one worker, no test timeout so breakpoints don't fail the run.
+      "name": "Playwright: create-static-secret (headed, debug)",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/playwright-tests/node_modules/@playwright/test/cli.js",
+      "args": ["test", "tests/create-static-secret.spec.ts", "--headed", "--workers=1", "--timeout=0"],
+      "cwd": "${workspaceFolder}/playwright-tests",
+      "console": "integratedTerminal",
+      "autoAttachChildProcesses": true,
+      "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
+    },
+    {
+      // Signs in through the console "Github" tab; needs GITHUB_USERNAME / GITHUB_PASSWORD in .env.
+      "name": "Playwright: create-static-secret (GitHub login)",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/playwright-tests/node_modules/@playwright/test/cli.js",
+      "args": ["test", "tests/create-static-secret.spec.ts", "--headed", "--workers=1", "--timeout=0"],
+      "cwd": "${workspaceFolder}/playwright-tests",
+      "env": { "LOGIN_MODE": "github" },
+      "console": "integratedTerminal",
+      "autoAttachChildProcesses": true,
+      "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
+    },
+    {
+      // You sign in by hand in the opened browser (any method); the test continues once you are in.
+      "name": "Playwright: create-static-secret (manual login)",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/playwright-tests/node_modules/@playwright/test/cli.js",
+      "args": ["test", "tests/create-static-secret.spec.ts", "--headed", "--workers=1", "--timeout=0"],
+      "cwd": "${workspaceFolder}/playwright-tests",
+      "env": { "LOGIN_MODE": "manual" },
+      "console": "integratedTerminal",
+      "autoAttachChildProcesses": true,
+      "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
+    },
+    {
+      // Runs whichever spec file is open in the editor.
+      "name": "Playwright: current file (headed, debug)",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/playwright-tests/node_modules/@playwright/test/cli.js",
+      "args": ["test", "${fileBasename}", "--headed", "--workers=1", "--timeout=0"],
+      "cwd": "${workspaceFolder}/playwright-tests",
+      "console": "integratedTerminal",
+      "autoAttachChildProcesses": true,
+      "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
+    }
+  ]
+}

@@ -37,9 +37,12 @@ Teardown: `docker compose down -v`
 
 ## Task 4: dynamic secret demo
 
+Requires the Gateway + Postgres running, and `DYNAMIC_SECRET_NAME`, `AKEYLESS_GATEWAY_API_URL` and the API key set in `.env`.
+
 ```
 cd dynamic-secret-demo
-npm start
+npm start                                   # authenticate, fetch temp DB user, connect
+$env:VERIFY_EXPIRY = 'true'; npm start      # also wait for the TTL and confirm the user is revoked
 ```
 
 ## Task 5: Playwright tests
@@ -54,3 +57,6 @@ npm run report        # open the HTML report
 ## Notes
 
 Design decisions, versions, and hurdles are tracked in `LAB_JOURNAL.md`.
+
+Project overview for hand-over (what was built, why, and the expected questions with answers):
+[English](docs/PROJECT_OVERVIEW.en.md) | [עברית](docs/PROJECT_OVERVIEW.he.md).

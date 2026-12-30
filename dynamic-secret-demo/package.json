@@ -9,8 +9,13 @@
   },
   "devDependencies": {
     "@types/node": "^20.14.0",
+    "@types/pg": "^8.23.1",
     "dotenv": "^16.4.5",
     "tsx": "^4.16.0",
     "typescript": "^5.5.0"
+  },
+  "dependencies": {
+    "akeyless": "^5.0.48",
+    "pg": "^8.23.1"
   }
 }

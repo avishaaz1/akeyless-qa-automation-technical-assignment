@@ -4,8 +4,11 @@
     "module": "CommonJS",
     "moduleResolution": "Node",
     "strict": true,
+    "noUncheckedIndexedAccess": true,
     "esModuleInterop": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "types": ["node"]
   },
-  "include": ["pages", "tests", "utils", "playwright.config.ts"]
+  "include": ["src", "tests", "scripts", "playwright.config.ts"]
 }

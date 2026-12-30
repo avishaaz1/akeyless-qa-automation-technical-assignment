@@ -5,44 +5,177 @@ alwaysApply: true
 
 # Project Rules: Akeyless Automation & QA Assignment
 
-## Role & Tone
+These rules apply to every engineer AND every AI agent that edits this repo. Human-facing details live in
+`playwright-tests/CONTRIBUTING.md`; if the two ever disagree, fix both in the same change.
+
+## 1. Role & Tone
 Act as a Senior QA Automation Engineer. Prioritize maintainability, readability, deterministic behavior, and security best practices over clever one-liners or over-engineering. Keep comments concise and focused on the "why" (trade-offs, workarounds, Akeyless-specific constraints).
 
-## Security & Secrets Hygiene (CRITICAL)
-- NEVER hardcode secrets, API keys (`access_id`, `access_key`), passwords, or tokens in code, tests, logs, or README files.
-- Always load credentials from environment variables via `.env` (and maintain a `.env.example` with placeholder values only).
+## 2. Security & Secrets Hygiene (CRITICAL)
+- NEVER hardcode secrets, API keys (`access_id`, `access_key`), passwords, or tokens in code, tests, logs, README files, journal entries or chat answers.
+- Always load credentials from environment variables via `.env` (and maintain a `.env.example` with placeholder values only). Read them through `src/config` (`EnvKey` + `firstDefined` / `required`), never `process.env.X` directly in tests or pages.
 - Ensure `.env`, `playwright-report/`, `test-results/`, and any auth state files (`*.json`) are listed in `.gitignore`.
 - Redact sensitive values in all console logs, custom error messages, and Playwright step descriptions. Do not log secret payloads directly.
+- Type passwords and keys with `typeSecretWithoutReporting`, never `locator.fill(secret)` (Playwright records the value in traces and reports). Register any secret value with `registerSensitive`; log with `logger` / `logTestValue`.
+- If the user pastes a real credential in chat, do not copy it anywhere; remind them to rotate it.
 
-## Playwright & TypeScript Standards (Task 5)
+## 3. Repository map (where code lives)
+
+```
+playwright-tests/
+  tests/                 specs only: one Feature per file, scenario steps + assertions
+  src/config/            enums.ts (ALL fixed names), envReader.ts, env.ts, identities.ts
+  src/api/               akeylessHttpClient.ts (low level) + one *Api class per API area
+  src/pages/             BasePage.ts + one page object per screen (locators live here)
+  src/flows/             reusable multi-step actions (signIn, secretFlows)
+  src/test-data/         data models/builders + createdSecretsTracker
+  src/utils/             generic, project-independent tools (logger, nameGenerator)
+  src/fixtures/          Playwright fixtures that wire everything together
+  src/setup/             globalSetup (fail fast on bad .env)
+  scripts/               manual maintenance scripts (cleanup)
+dynamic-secret-demo/     Task 4, separate from Playwright on purpose
+docker/                  Tasks 3-4 compose lab
+```
+
+Decision test for a new piece of code:
+- touches a selector or a screen -> page object
+- calls an Akeyless endpoint -> `*Api` class (+ `ApiEndpoint` enum member)
+- several steps reused by 2+ tests -> `flows/`
+- data shape or builder -> `test-data/`
+- knows nothing about this project -> `utils/`
+- a fixed name or a waiting time (env key, endpoint, menu label, identity, permission, timeout) -> `config/enums.ts`
+- Never create `common/`, `helpers/`, `misc/` or `shared/` catch-all folders.
+
+## 4. How to create or edit files (read this before touching code)
+
+1. **Look before you write.** Read the file you are about to change and search for an existing method that already does the job (`Grep` for the verb, the endpoint, the locator text). Extend or reuse; do not add a near-copy.
+2. **Edit, don't re-create.** Prefer a small edit of an existing file over a new file. Add a new file only when the repo map above has no home for it. Never add docs/README files unless asked.
+3. **One responsibility per file, small files.** Page objects hold locators + actions for one screen. API classes hold one area. Specs hold scenarios.
+4. **Follow the neighbors.** Copy the structure of the closest existing file (a new page object looks like `CreateStaticSecretPage.ts`, a new spec like `create-static-secret.spec.ts`). Same ordering: imports, constants, class, Locators block, public actions, private helpers.
+5. **Strict TypeScript.** No `any`, no `@ts-ignore`, no non-null `!` to silence errors. Explicit return types on exported functions. The repo uses `noUncheckedIndexedAccess`, so check array/record access.
+6. **Imports.** Relative imports, no barrel files, no circular imports (shared env helpers live in `envReader.ts` for that reason).
+7. **Formatting.** Prettier decides (`npm run format`); do not hand-format. Line endings in the working tree may be CRLF on Windows; when an edit tool cannot match multi-line text, rewrite the whole file rather than using fragile string replacement.
+8. **Definition of done for any change** (run from `playwright-tests/`):
+   - `npm.cmd run typecheck` and `npm.cmd run format:check` pass on Windows PowerShell (`npm run ...` elsewhere).
+   - Affected specs run green (`$env:LOGIN_MODE='api-key'`; clear a stale `PLAYWRIGHT_BROWSERS_PATH` first). If a failure is a known permission limit (401 on `delete-item` / `set-role-rule`), say so instead of "fixing" the code.
+   - README / CONTRIBUTING / docs updated if behavior, structure or commands changed.
+   - Final answer contains the summary required in section 12.
+9. **Destructive shell commands** (recursive deletes, `git reset --hard`, force push) are never run without the user's approval.
+
+## 5. Locators: what a good one looks like
+
+Locators exist ONLY in page objects, in the `Locators` block at the top of the class. Specs and flows never contain a selector.
+
+Preference order:
+1. `getByRole(role, { name })` - mirrors what a user/assistive tech sees (`getByRole("button", { name: "New" })`).
+2. `getByLabel` / `getByPlaceholder` for form fields.
+3. `getByText` only for stable, unique visible text, scoped to a container.
+4. `getByTestId` (`data-test` / `data-testid`) when the product provides one.
+5. Anything else needs a one-line comment explaining why nothing above works.
+
+A good locator is: user-facing, unique (resolves to exactly one element), stable across re-renders and translations of unrelated areas, and named for its purpose (`newItemButton`, not `btn1`).
+
+Rules:
+- Scope inside a container instead of using a longer path: `table.getByRole("row", { name })`.
+- Dynamic parts (secret name, menu option) are built by a small method (`newMenuEntry(option)`), never by string-concatenated CSS.
+- If the UI changes, exactly one line in one page object changes. If a fix touches a spec, the design is wrong.
+- Never use: absolute/relative XPath, `nth-child` chains, auto-generated classes (`.css-1x2y3z`, `.MuiButton-root`), `:nth()` / `.first()` / `.last()` to dodge a strictness error (fix the locator instead; allowed only with a comment when the list is genuinely ordered), `text=` selectors with partial text, coordinates.
+
+## 6. Methods and APIs we do NOT use (and what to use instead)
+
+| Never | Use instead |
+| --- | --- |
+| `page.waitForTimeout(...)`, `setTimeout`-based waits, `sleep` | web-first `expect(locator)...`, `waitForElementWithAssert`, `expect.poll`, `expect(...).toPass(...)` |
+| `page.waitForLoadState("networkidle")` as a readiness signal | assert the element/URL that proves the page is ready |
+| `page.waitForSelector`, `page.$`, `page.$$`, `ElementHandle` | `locator` + `expect(locator)` |
+| `locator.click({ force: true })` | wait until it is visible and enabled (`clickWhenReady`); fix overlays properly |
+| `expect(await locator.isVisible()).toBe(true)` (one-shot, no retry) | `await expect(locator).toBeVisible()` |
+| `locator.fill(secret)` | `typeSecretWithoutReporting` |
+| `page.evaluate` to click/type for convenience | normal locator actions (exceptions need a comment explaining why) |
+| `console.log`, `console.error` | `logger` from `utils/logger.ts` (redacts secrets) |
+| raw `fetch` / `request.post` for Akeyless in specs | `AkeylessHttpClient` through an `*Api` class |
+| raw strings for env keys, endpoints, menu labels, roles | enums in `config/enums.ts` |
+| `process.env.X` outside `src/config` | `EnvKey` + `firstDefined` / `required` |
+| `try { ... } catch {}` that swallows errors | let it fail, or catch and rethrow with a redacted message; cleanup code logs and continues |
+| `test.only`, `test.skip()` without a stated reason, `test.fixme` left behind | conditional skip with a message (e.g. missing read-only credentials) |
+| `describe.serial` or tests that depend on each other | independent tests with their own data |
+| Numeric timeouts anywhere (`{ timeout: 7000 }`, `const WAIT_MS = 15_000`) | a member of the `Timeout` enum in `config/enums.ts` (add one if none fits; measured values are documented there) |
+
+Documented exception: `ItemsPage` scrolls a virtualized table with `mouse.wheel` inside `expect(...).toPass(...)`. Any new exception must be commented the same way (what, why, what bounds it).
+
+## 7. No duplication: reuse before you write
+
+Existing building blocks. Use them; extend them; do not re-implement them.
+
+| Need | Already exists |
+| --- | --- |
+| wait for an element | `BasePage.waitForElementWithAssert` |
+| click a button | `BasePage.clickWhenReady` (appears -> enabled -> click) |
+| type a normal value | `BasePage.fillAndVerify` |
+| type a password / key | `BasePage.typeSecretWithoutReporting` |
+| assert navigation | `BasePage.expectUrl` |
+| open a "New" menu entry | `ItemsPage.openNewItemForm(NewItemOption.X)` |
+| sign in | `flows/signIn.ts` (`signInToConsole`) via the `authenticatedPage` fixture |
+| create a secret (UI / API) | `createStaticSecretViaUi` / `createSecretViaApi` in `flows/secretFlows.ts` |
+| clean up created secrets | `createdSecretsTracker` fixture (+ `deleteTrackedSecrets`) |
+| unique name / throw-away value | `utils/nameGenerator.ts` (`generateUniqueName`), `buildRandomTestSecret` |
+| a temporary party (role + key) with chosen permissions | `createTemporaryIdentity` in `flows/temporaryIdentityFlows.ts` + `createdIdentitiesTracker` fixture (needs `AccessIdentity.ROLE_ADMIN`) |
+| any waiting time | `Timeout` enum in `config/enums.ts` |
+| call Akeyless | `AkeylessHttpClient.call(ApiEndpoint.X, body)` through `ItemsApi` / `RolesApi` |
+| another API identity | `apiClientFor(AccessIdentity.X)` fixture |
+| log safely | `logger`, `logTestValue` |
+
+Rules:
+- Same logic needed a second time -> move it to the right shared place (section 3) in that same change, then call it from both places.
+- Helper in a page object that is useful on every page -> move it to `BasePage`.
+- One error-handling path: HTTP errors are produced only by `AkeylessHttpClient` (`AkeylessApiError`). Do not re-wrap per method.
+- A new API call is: one `ApiEndpoint` member + one small method in an `*Api` class. Nothing else.
+- Do not keep dead code, commented-out code, unused enum members "just in case" (enums list real options only), or unused exports.
+
+## 8. Playwright & TypeScript Standards (Task 5)
 - Use strict TypeScript with explicit types where helpful.
 - Architecture: Clean Page Object Model (POM) inside `pages/` and focused test specs inside `tests/`. Keep helpers small and reusable (`utils/`).
-- Selector Strategy (in order of preference):
-  1. `getByRole` / `getByLabel` / `getByPlaceholder`
-  2. `data-testid` or stable semantic attributes
-  3. Avoid brittle CSS paths, XPath, or dynamic generated classes.
 - Waits & Assertions:
   - NEVER use hardcoded sleeps (`page.waitForTimeout`).
   - Rely on web-first assertions (`await expect(locator).toBeVisible()`) and explicit network/state waits where strictly necessary.
+  - Every UI interaction is: element appears -> element is enabled -> action -> the result is asserted (URL, next element, value, count). A click with no assertion of its outcome is incomplete.
+  - Assertions carry a message that names the element and the expectation (`expect(locator, "New button should be visible")`).
 - Test Isolation & Cleanup:
-  - Parameterize secret names with a unique suffix per run (e.g., timestamp/short UUID) when appropriate.
-  - Always implement teardown/cleanup (delete the created secret in `afterEach`/`afterAll` or via API/CLI helper) so runs leave the workspace clean.
-- Diagnostics: Configure `trace: 'on-first-retry'` or `'retain-on-failure'`, and screenshots `'only-on-failure'` (ensuring secret values are masked/not exposed when capturing).
+  - Parameterize secret names with a unique suffix per run (timestamp + short id).
+  - Always implement teardown/cleanup via API (the tracker fixture) so runs leave the workspace clean, also when a test fails.
+  - Tests are independent and may run in parallel; never share a secret between tests.
+- Test design:
+  - One behavior per test; the title states the behavior, not a task number.
+  - Preconditions are created through the API (fast, deterministic); the UI is used for the behavior under test.
+  - Verify in the layer that owns the truth: UI shows it, API confirms the stored value.
+  - Parameterize through enums/arrays (`for (const option of ...)`), not copy-pasted tests.
+- Diagnostics: `trace: 'retain-on-failure'`, screenshots `'only-on-failure'`, video `'retain-on-failure'`, HTML report (ensuring secret values are masked/not exposed when capturing). Do not add other reporters without discussing.
+- Every test file has: a `What is checked:` comment, a `description` annotation, numbered step comments (`// 1. Precondition`, `// 2. Action`, `// 3. Verify`) and `test.step` for main stages.
 
-## Docker & Integration Standards (Tasks 3–4)
+## 9. Naming conventions
+- Files: specs `<feature>-<what>.spec.ts`, page objects `PascalCasePage.ts`, API classes `camelCaseApi.ts`, utils `camelCase.ts`.
+- Enums: singular PascalCase name, `UPPER_SNAKE_CASE` members, values exactly what the system expects.
+- Methods start with a verb (`openFolder`, `expectSecretListed`, `getSecretValue`). `expect*` methods only assert; `get*` only read; `create*` / `delete*` change state.
+- Booleans read as questions (`isIdentityConfigured`). Constants `UPPER_SNAKE_CASE`.
+- Comments are English, short, and explain purpose or trade-off.
+
+## 10. Docker & Integration Standards (Tasks 3-4)
 - Use explicit image tags/versions where possible and document them.
 - Keep `docker-compose.yml` clean with healthchecks for database services (Postgres/MySQL) so dependent steps wait reliably.
 - Provide clear setup and teardown instructions for local lab reproducibility.
+- Task 4 (`dynamic-secret-demo/`) stays separate from the Playwright run and uses its own least-privilege key (`SCRIPT_ACCESS_ID/KEY`).
 
-## Documentation & Lab Journal
+## 11. Documentation & Lab Journal
 - Keep `README.md` practical: prerequisites, env vars, exact commands to run headed/headless, and how to view reports.
-- Whenever making a design decision or hitting a hurdle, output a brief summary suitable for pasting into the dated `LAB_JOURNAL.md`.
+- When structure, commands or rules change, update `playwright-tests/README.md`, `playwright-tests/CONTRIBUTING.md` and (if the architecture story changes) `docs/PROJECT_OVERVIEW.en.md` / `.he.md`.
+- Whenever making a design decision or hitting a hurdle, output a brief summary suitable for pasting into the dated `LAB_JOURNAL.md` (and append it there).
+- Replies to the user are in Hebrew unless asked otherwise; code, comments and docs inside the repo are in English (the Hebrew overview is the exception).
 
-## Code Clarity & Readability (Interview-Ready)
+## 12. Code Clarity & Readability (Interview-Ready)
 - Write straightforward, linear, easy-to-follow code that a human engineer can immediately read and explain in a live interview.
-- Avoid over-engineering: no unnecessary generic factories, deep inheritance trees, clever one-liners, or complex regexes when simple logic works.
+- Avoid over-engineering: no unnecessary generic factories, deep inheritance trees (one `BasePage` level only), clever one-liners, or complex regexes when simple logic works.
 - Prefer explicit step-by-step functions with clear, descriptive names over hidden magic.
 - Add brief comments explaining the *purpose* of each logical step (e.g., `// 1. Authenticate`, `// 2. Navigate to candidate path`, `// 3. Verify creation`).
 - After generating or modifying code, always provide a short, plain-language summary of:
   1. What files changed and why.
-  2. The main flow step-by-step (in 3–5 bullet points) so I can review and explain it confidently.
+  2. The main flow step-by-step (in 3-5 bullet points) so I can review and explain it confidently.
