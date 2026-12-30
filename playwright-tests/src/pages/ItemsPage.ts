@@ -20,6 +20,7 @@ export class ItemsPage extends BasePage {
   // ---- Locators (all selectors of this page live here; if the console UI changes, edit this block) ----
   private readonly newItemButton: Locator;
   private readonly itemsTable: Locator;
+  private readonly emptyFolderHeading: Locator;
   // The header row ("Sort by ... Type") is also a row, so look for the first row that is an item.
   private readonly firstItemRow: Locator;
 
@@ -28,6 +29,7 @@ export class ItemsPage extends BasePage {
     // data-test hook: the text "New" collides with the "What's new" link.
     this.newItemButton = page.getByTestId("new-item-button");
     this.itemsTable = page.getByRole("table");
+    this.emptyFolderHeading = page.getByRole("heading", { name: "This folder is empty" });
     this.firstItemRow = page.getByRole("row", { name: SECRET_TYPES_PATTERN }).first();
   }
 
@@ -88,9 +90,20 @@ export class ItemsPage extends BasePage {
 
   // Scrolls through the whole list (bounded) and makes sure the row never shows up.
   // Best effort: the API check (ItemsApi.itemExists) is the authoritative one.
+  // After the last secret is deleted the folder is empty: either the "This folder is empty" heading
+  // or an empty table with no item rows. Do not scroll in that state: the empty-layer overlay
+  // intercepts hover on the table.
   async expectSecretNotListed(secretName: string): Promise<void> {
     const row = this.secretRow(secretName);
-    await this.waitForElementWithAssert(this.firstItemRow, Timeout.PAGE_LOAD, "Folder list (first row)");
+    await expect(
+      this.itemsTable.or(this.emptyFolderHeading),
+      "Folder list or empty-folder message should be visible"
+    ).toBeVisible({ timeout: Timeout.PAGE_LOAD });
+
+    if ((await this.emptyFolderHeading.isVisible()) || !(await this.firstItemRow.isVisible())) {
+      await expect(row, `Secret "${secretName}" should not be listed in an empty folder`).toHaveCount(0);
+      return;
+    }
 
     for (let step = 0; step < MAX_SCROLL_STEPS; step++) {
       await expect(row).toHaveCount(0);

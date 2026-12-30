@@ -9,8 +9,7 @@ Before a commit run `npm run format` and `npm run typecheck` (format check: `npm
 | --- | --- |
 | use a new .env variable | `EnvKey` in `src/config/enums.ts` (+ `.env.example`), read it with `firstDefined` / `required` (`src/config/envReader.ts`) |
 | act as another party (another API key) | `AccessIdentity` in `enums.ts` + one row in `src/config/identities.ts` + 2 `EnvKey`s + `.env.example` |
-| call a new Akeyless API endpoint | `ApiEndpoint` in `enums.ts`, then a method in `src/api/itemsApi.ts` or `rolesApi.ts` (or a new `*Api.ts` class for a new area) |
-| use a new permission / rule type | `RoleCapability` / `RuleType` in `enums.ts` |
+| call a new Akeyless API endpoint | `ApiEndpoint` in `enums.ts`, then a method in `src/api/itemsApi.ts` (or a new `*Api.ts` class for a new area) |
 | click a new console option | `NewItemOption` (New menu) / `ConsoleSection` (left menu) in `enums.ts`, then a method in the matching page object (`ItemsPage`, `ConsoleNavigationPage`) |
 | test a new screen | a new class in `src/pages/` extending `BasePage` |
 | reuse a business flow in several tests | `src/flows/` (for example `secretFlows.ts`) |
@@ -42,16 +41,15 @@ page object / `*Api` class it belongs to.
 5. **Secrets never reach logs, traces or reports.** Credentials come from `.env` only. Type secrets with
    `typeSecretWithoutReporting`, register values with `registerSensitive`, log with `logger` / `logTestValue`.
 6. **Every test is independent.** It builds its own data (`buildRandomTestSecret`), registers it in the
-   `createdSecretsTracker` fixture and never relies on another test. Temporary roles and keys go in the
-   `createdIdentitiesTracker` fixture.
+   `createdSecretsTracker` fixture and never relies on another test.
 7. **Specs read like a scenario.** A spec contains steps and assertions, no selectors and no HTTP details.
 
 ## 3. Naming
 
 - Files: `<feature>-<what>.spec.ts` (`delete-static-secret.spec.ts`), page objects `PascalCasePage.ts`,
   API classes `camelCaseApi.ts`.
-- Enum names are singular PascalCase (`RoleCapability`), members UPPER_SNAKE_CASE (`RoleCapability.DELETE`, `EnvKey.ACCESS_ID`), values are
-  exactly what the system expects (`"delete"`).
+- Enum names are singular PascalCase (`ConsoleSection`), members UPPER_SNAKE_CASE (`ConsoleSection.ITEMS`, `EnvKey.ACCESS_ID`), values are
+  exactly what the system expects (`"Items"`).
 - Test titles say the behavior: `a deleted secret no longer exists in the API and is not listed in the folder`.
   Not `test1`, not a task number.
 - Methods start with a verb: `openFolder`, `clickWhenReady`, `expectSecretListed`, `getSecretValue`.

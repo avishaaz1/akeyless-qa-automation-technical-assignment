@@ -1,7 +1,5 @@
 # Project overview (English)
 
-Hebrew version: [PROJECT_OVERVIEW.he.md](PROJECT_OVERVIEW.he.md)
-
 This document explains the repository to someone who did not build it: what it contains, how it is organised, what was
 done from the first task to the last, and, most importantly, **why** things were done this way. Details and dated
 hurdles are in [`LAB_JOURNAL.md`](../LAB_JOURNAL.md); day-to-day rules for the test code are in
@@ -56,7 +54,9 @@ variable, and one `.gitignore` rule that keeps secrets out of git.
    proved with the CLI that reading works and deleting returns 401. This is the base for everything else:
    every later problem about "401" is a permissions question, not a bug.
 2. **Task 3 (Docker).** `docker-compose.yml` with `postgres:16-alpine` (healthcheck `pg_isready`) and the Gateway
-   (image pinned by digest). The Gateway waits for the DB to be healthy (`depends_on: service_healthy`).
+   image `akeyless/gateway:latest@sha256:6ba4051c4476fc4bb0cd38c1cda60cf0a0b13085cc1ee229d5b711a61236e725`.
+   That digest is the RepoDigest of the local `akeyless/gateway:latest` image already used by this lab.
+   The Gateway waits for the DB to be healthy (`depends_on: service_healthy`).
    Secrets come only from `.env`.
 3. **Task 4 (dynamic secret).** Target `lab-postgres-target`, dynamic secret with a 5-minute TTL, a dedicated Gateway
    identity, and a script that: authenticates -> asks the **Gateway** (port 8081) for a temporary user -> connects to
@@ -81,7 +81,7 @@ spec (tests/)            reads like a scenario: steps + assertions, no selectors
    |
    +-- pages/            Page Objects: locators in one block, actions with waits and assertions
    |
-   +-- api/              ItemsApi / RolesApi -> AkeylessHttpClient.call(ApiEndpoint.X, body)
+   +-- api/              ItemsApi -> AkeylessHttpClient.call(ApiEndpoint.X, body)
    |
    +-- config/           enums (all fixed names), .env reading, identities
 ```
@@ -96,7 +96,7 @@ Example: *"user creates a static secret in the UI"*
 ### Key design elements
 
 - **`src/config/enums.ts`** is the single home of every fixed name: `EnvKey`, `LoginMode`, `AccessIdentity`,
-  `ApiEndpoint`, `RoleCapability`, `RuleType`, `NewItemOption`, `ConsoleSection`. Members are `UPPER_SNAKE_CASE`.
+  `ApiEndpoint`, `NewItemOption`, `ConsoleSection`. Members are `UPPER_SNAKE_CASE`.
 - **Identities** (`AccessIdentity` + `config/identities.ts`): one API key per party (default, read-only, script,
   gateway). A test acts as another party with `apiClientFor(AccessIdentity.READ_ONLY)`.
 - **Waits and assertions** (`BasePage`): `clickWhenReady` (appears -> enabled -> click), `fillAndVerify`,
@@ -196,8 +196,9 @@ Least privilege and traceability: each party can do only its job, and the audit 
 has a small blast radius.
 
 **17. Why pin versions and the Gateway image digest?**
-Reproducibility. Playwright is pinned (browser build must match); the Gateway image is pinned by digest instead of
-`latest`.
+Reproducibility. Playwright is pinned (browser build must match). The Gateway image is pinned to the RepoDigest of
+the local `akeyless/gateway:latest` image already used by this lab:
+`akeyless/gateway:latest@sha256:6ba4051c4476fc4bb0cd38c1cda60cf0a0b13085cc1ee229d5b711a61236e725`.
 
 **18. Why Docker Compose with a healthcheck?**
 The Gateway needs the database to accept connections; `pg_isready` plus `depends_on: service_healthy` makes startup
@@ -212,14 +213,12 @@ Same style and same rules for every engineer: reviews are about logic, not forma
 
 ## 8. Known limitations (be honest about them)
 
-- **Delete permission.** The test key can read, list, create, update but gets 401 on `delete-item` and cannot edit its
-  own role. Until `delete` is added to the **item-rule** of the role, the delete test, the permission test and
-  per-test cleanup fail, and test secrets accumulate in the folder (use `npm run cleanup` with a permitted key).
-  This is an account permission, not a code defect (see Task 2: least privilege behaves as designed).
+- **Least-privilege console.** The Playwright api-key identity sees Home, Items and Gateways only. Admin sidebar
+  sections are asserted as absent. The key cannot list its own Access Role.
 - **Many leftover secrets** make the virtualized list slow to scroll; keep the folder small.
 - **GitHub login** is not suitable for unattended CI (2FA, bot detection).
 - **Credentials shared in chat/screenshots during development should be rotated.**
-- The read-only negative test is skipped until `READONLY_ACCESS_ID/KEY` exist.
+- The read-only negative test uses `TASK2_ACCESS_ID/KEY` (`avishai-api-key` + `task2-readonly-role`).
 
 ## 9. How to extend
 

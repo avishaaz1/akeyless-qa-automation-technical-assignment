@@ -20,13 +20,17 @@ export interface TestEnv {
   github?: { username: string; password: string; oidcLoginUrl: string };
 }
 
-const DEFAULT_CANDIDATE_PATH = "/Candidate GitHub Access/login/avishaaz1/";
+// Secrets, UI folder checks and cleanup all use this folder. The Access Role item-rule must be
+// "<this path>/*" (Apply Recursive), otherwise create/delete land outside the granted path.
+const DEFAULT_CANDIDATE_PATH = "/Candidate GitHub Access/login/avishaaz1/playwright-tests/";
+// Dedicated role of the Playwright API key. Do not point this at avishai-role (Task 2, no delete).
+const DEFAULT_ACCESS_ROLE_NAME = "/Candidate GitHub Access/login/avishaaz1/playwright-test-role";
 const DEFAULT_SECRET_NAME_PREFIX = "PlaywrightSecret";
 const DEFAULT_CONSOLE_URL = "https://console.akeyless.io";
 const DEFAULT_API_URL = "https://api.akeyless.io";
 const DEFAULT_AUTH_URL = "https://auth.akeyless.io";
 
-// "/Candidate GitHub Access/login/avishaaz1/" -> "/Candidate GitHub Access/login/avishaaz1"
+// "/Candidate GitHub Access/login/avishaaz1/playwright-tests/" -> "/Candidate GitHub Access/login/avishaaz1/playwright-tests"
 export function normalizeFolderPath(folderPath: string): string {
   const trimmed = folderPath.trim().replace(/\/+$/, "");
   return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
@@ -58,7 +62,7 @@ export function getEnv(): TestEnv {
     accessKey: defaultCredentials.accessKey,
     candidatePath,
     secretNamePrefix: firstDefined([EnvKey.SECRET_NAME]) ?? DEFAULT_SECRET_NAME_PREFIX,
-    accessRoleName: firstDefined([EnvKey.ACCESS_ROLE_NAME]) ?? `${candidatePath}/avishai-role`,
+    accessRoleName: firstDefined([EnvKey.ACCESS_ROLE_NAME]) ?? DEFAULT_ACCESS_ROLE_NAME,
     loginMode,
     github: loginMode === LoginMode.GITHUB ? getGitHubSettings() : undefined,
   };

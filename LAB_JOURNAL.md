@@ -29,7 +29,7 @@
 2. **Negative Test (Delete without permission – Least Privilege):**
    - Command: `akeyless delete-item --name "/Candidate GitHub Access/login/avishaaz1/MySecret"`
    - Result: Blocked as expected — `401 Unauthorized` (`UnauthorizedAccess`), confirming the Access Role enforces `Read + List` only and does not allow deletion.
-   - Audit Log: Verified the blocked attempt is logged and traceable by `session_id` (`s-hpimyiv5prrenqlo`).
+   - Audit Log: Verified the blocked attempt is logged and traceable by `session_id` (`<redacted-session-id>`).
 
 ### Troubleshooting & Notes
 - Downloaded `akeyless.exe` directly via `curl.exe` from the official S3 binary URL (`.exe` suffix) after PowerShell `iwr` returned 404.
@@ -47,7 +47,7 @@
 
 ### Versions
 - `postgres:16-alpine`
-- `akeyless/base@sha256:583af9ca4965a767d95c244db18b72ecc0a74fe9a6231fe2d5b3e6e1cea9943e` (image built 2026-11-17). The digest is set through `GATEWAY_IMAGE_TAG` in `.env`, so the environment is reproducible instead of following `latest`.
+- Historical Task 3 image (2026-12-21): `akeyless/base@sha256:583af9ca4965a767d95c244db18b72ecc0a74fe9a6231fe2d5b3e6e1cea9943e` (image built 2026-11-17). That digest belonged to the earlier `akeyless/base` experiment and was set through `GATEWAY_IMAGE_TAG`. It is not the image in the current compose file. Task 4 moved the Gateway to `akeyless/gateway`; on 2026-12-30 compose was pinned to the RepoDigest of the local `akeyless/gateway:latest` image already used by the lab.
 
 ### Commands
 ```powershell
@@ -92,8 +92,19 @@ docker compose -f docker/docker-compose.yml --env-file .env down -v           # 
 4. Machine auth: API Key (Access ID + Key from `.env`). The script authenticates, requests the dynamic secret from the Gateway, connects to Postgres with the returned temporary user and runs `SELECT current_user`.
 5. Optional expiry check (`VERIFY_EXPIRY=true`): wait for the TTL, then confirm the login is rejected.
 
+### Reproducible commands (placeholders for secrets)
+Target, executed in the console: **Targets → New → PostgreSQL**, name `lab-postgres-target`, location `/Candidate GitHub Access/login/avishaaz1`, host `postgres`, port `5432`, DB `demo_db`, username/password from `POSTGRES_USER` / `POSTGRES_PASSWORD`, Gateway `avishai-local-gw`. A CLI target-create command is an equivalent only; it was not the command that was run.
+
+Dynamic Secret, created with the CLI through Gateway URL `http://localhost:8000`, TTL `5m`:
+- name `/Candidate GitHub Access/login/avishaaz1/dynamicSecretAvishai`
+- target `/Candidate GitHub Access/login/avishaaz1/lab-postgres-target`
+- creation SQL: `CREATE ROLE "{{name}}" WITH LOGIN PASSWORD '{{password}}'; GRANT CONNECT ON DATABASE demo_db TO "{{name}}";`
+- revocation SQL: `DROP OWNED BY "{{name}}"; DROP ROLE IF EXISTS "{{name}}";`
+
+SDK fetch: `dynamic-secret-demo` reads `SCRIPT_ACCESS_ID/KEY`, `DYNAMIC_SECRET_NAME` and `AKEYLESS_GATEWAY_API_URL` (`http://localhost:8081`), then connects to Postgres on `localhost:5432` and runs `SELECT current_user`. Expiry: `$env:VERIFY_EXPIRY = 'true'; npm start`. Cleanup: Gateway revokes the temporary user after the TTL; lab teardown is `docker compose down -v`; the Target and Dynamic Secret stay in Akeyless until deleted in the console. Passwords and tokens are not recorded here.
+
 ### Decisions
-- Gateway image changed to `akeyless/gateway:latest` with a dedicated Gateway identity (`GATEWAY_ACCESS_ID/KEY`). The old `akeyless/base` image and the console wizard command (no identity) left the Gateway "Inactive" with `cluster admin is invalid`.
+- Gateway image changed to `akeyless/gateway:latest` with a dedicated Gateway identity (`GATEWAY_ACCESS_ID/KEY`). The old `akeyless/base` image and the console wizard command (no identity) left the Gateway "Inactive" with `cluster admin is invalid`. On 2026-12-30 the same local image was pinned by RepoDigest; see the 2026-12-30 pre-commit note below.
 - `ALLOWED_ACCESS_PERMISSIONS` (JSON) lets the script's API key manage the Gateway. Without it: `NotAllowedForThisGateway`. The Access ID comes from `.env`, no hardcoded value.
 - Dynamic secrets are requested from the Gateway API v2 on port 8081, not the SaaS API and not the console port 8000 (8000 answers 404 to API calls).
 - Separate identities for separate jobs: Gateway identity vs. script identity vs. human (console) user.
@@ -213,7 +224,7 @@ docker compose -f docker/docker-compose.yml --env-file .env down -v           # 
 
 ### Update 2026-12-27 – Enum members upper-case, hand-over documents
 - All enum members in `src/config/enums.ts` renamed to `UPPER_SNAKE_CASE` (values unchanged, so `.env` and API calls are not affected); usages, README and CONTRIBUTING updated; typecheck and a sanity run pass.
-- Added `docs/PROJECT_OVERVIEW.en.md` and `docs/PROJECT_OVERVIEW.he.md`: project split, what was done from Task 1 to Task 5, the layers of the test project, security model, 20 "why" questions with answers, known limitations and how to extend. Linked from the root README.
+- Added `docs/PROJECT_OVERVIEW.en.md` and `docs/PROJECT_OVERVIEW.he.md`: project split, what was done from Task 1 to Task 5, the layers of the test project, security model, 20 "why" questions with answers, known limitations and how to extend. Linked from the root README. The Hebrew file is not in the current repository; the 2026-12-30 pre-commit note records that the broken links were removed and the Hebrew overview was not recreated.
 
 ### Update 2026-12-27 - Folder split: common/ replaced by flows/ and test-data/
 - `src/common/` was a vague name that overlapped with `utils/`. Split by responsibility: `src/flows/` (signIn, secretFlows: multi-step actions), `src/test-data/` (secretData, createdSecretsTracker: data and bookkeeping), `src/utils/` stays for generic, project-independent tools (logger, nameGenerator). No `common/` or `helpers/` catch-all folder.
@@ -237,3 +248,51 @@ docker compose -f docker/docker-compose.yml --env-file .env down -v           # 
 - **Delete permission test:** added `AccessIdentity.ROLE_ADMIN` (`ROLE_ADMIN_ACCESS_ID/KEY`), `AuthMethodsApi`, role create/delete/associate methods, `flows/temporaryIdentityFlows.ts` (build role + key with chosen item rights, return an `ItemsApi` acting as that key; the key never leaves the function), `createdIdentitiesTracker` fixture (teardown deletes key then role) and `tests/delete-permission.spec.ts` (a new key WITH delete deletes a secret; a new key WITHOUT delete is refused and the secret stays). Both are skipped unless ROLE_ADMIN is configured.
 - **Probe finding (important):** the normal test key and the gateway key can create a role and an API-key auth method and associate them, but `set-role-rule` (even on a brand-new role) and every delete (`delete-item`, `auth-method-delete`, `delete-role`) return 401. So the "new key with delete" scenario cannot be built with those keys; it needs a key allowed to edit/delete roles, or the permission granted in the console.
 - **Leftovers from the probes (must be deleted in the console, nothing can delete them via API with the available keys):** roles `<CANDIDATE_PATH>/pw-probe-role-1798455263478`, `pw-probe-role-1798455265555` and `pw-probe2-role-1798455316450`; auth methods `pw-probe-key-1798455263478`, `pw-probe-key-1798455265555` and `pw-probe2-key-1798455316450`.
+
+
+### Update 2026-12-30 - Recheck after a reported delete-capable API key
+- Rechecked delete after the user said a key with delete was added. `.env` last write is still 2026-12-24; `ROLE_ADMIN_ACCESS_ID/KEY` are not set. The default test key still authenticates, but the item-rule on the candidate folder is still `read, list, update, create` (no `delete`).
+- Run (api-key mode): `delete-static-secret` failed with HTTP 401 on `delete-item`; `role-permissions` failed with HTTP 401 on `set-role-rule`. `delete-permission` and the read-only test were skipped (optional identities not configured). Cleanup of the secret created by the failed delete test also returned 401.
+- `npm run cleanup:dry-run` listed 41 leftover `PlaywrightSecret-*` items. Next step: put the new key in `.env` (never in chat), confirm the item-rule includes `delete`, then rerun the delete tests and `npm run cleanup`.
+- Follow-up: credentials were pasted in chat. They were not copied into `.env`, code, logs or this journal. `.env` is still unchanged (last write 2026-12-24). The pasted key must be rotated; the replacement belongs only in `.env`. Delete was not retested with the pasted values.
+- Recheck 2026-12-30 13:05: reran delete + role-permissions using only the key already in `.env`. Same result: item-rule still `read, list, update, create`; `delete-item` and `set-role-rule` still HTTP 401. Cleanup of the new test secret also failed with 401.
+
+
+### Update 2026-12-30 - Tests and cleanup moved to deleteTestKey
+- New folder for the delete-capable key: `CANDIDATE_PATH=/Candidate GitHub Access/login/avishaaz1/deleteTestKey`. Default path, `.env`, `.env.example` and README now use it. Secrets are created as `<CANDIDATE_PATH>/<name>`; cleanup lists/deletes only that folder. `ACCESS_ROLE_NAME` stays `/Candidate GitHub Access/login/avishaaz1/avishai-role` because the role itself did not move.
+- `ItemsPage.expectSecretNotListed` now accepts an empty folder (no item rows), which is the normal state of `deleteTestKey` after a successful delete.
+- Run with the key currently in `.env`: create + read passed under the new path. Delete still HTTP 401. Live role dump: item-rule is still `/Candidate GitHub Access/login/avishaaz1/*` = `read,list,update,create`. The new `delete` capability is on a **role-rule** for `/.../deleteTestKey/*`, which does not allow `delete-item`. Cleanup dry-run found 4 leftovers in `deleteTestKey`.
+
+
+### Update 2026-12-30 - Suite pointed at playwright-tests and playwright-test-role
+- Console (manual, not changed in code): dedicated Playwright auth method under `deleteTestKey`, new role `playwright-test-role` with item-rule `/Candidate GitHub Access/login/avishaaz1/playwright-tests/*` (recursive; create/read/update/delete/list). Task 2/3 identities were left unchanged.
+- Code/config: `CANDIDATE_PATH` default and `.env` now `/.../playwright-tests`; `ACCESS_ROLE_NAME` now `/.../playwright-test-role`. Create, UI checks and cleanup all use `CANDIDATE_PATH`. `LOGIN_MODE` set to `api-key` (the file had a quoted `github` value).
+- Blocker before the requested full run: `.env` on disk still authenticates as the previous default Access ID (fingerprint unchanged). The new test key is not in the saved file, so cleanup and the full suite were not run against the old identity. Save `.env` with the new key (never paste it), then rerun.
+
+
+### Update 2026-12-30 - Cleanup and full suite with the dedicated Playwright identity
+- `.env` names verified once each: `AKEYLESS_ACCESS_ID/KEY`, `GATEWAY_ACCESS_ID/KEY`, `TASK2_ACCESS_ID/KEY`. No `GITHUB_PASSWORD`. The read-only fixture now accepts `TASK2_*` (aliases `READONLY_*`).
+- `npm run cleanup`: found 4 leftovers under `/.../playwright-tests`, deleted 4, failed 0. After the suite, cleanup found 0 leftovers.
+- Full suite (`LOGIN_MODE=api-key`, 5.5m): 7 passed, 5 failed, 2 skipped.
+- Passed: Home, Items, Gateways navigation; create; read list; read value; delete.
+- Failed: navigation to Users & Auth Methods, Access Roles, Targets (those links are not in the least-privilege sidebar; visible links were Home, Items, Gateways). Role-permissions: `Role not found: playwright-test-role` (`list-roles` does not return that role to this key). Read-only negative test: create was not refused.
+- Skipped: both `delete-permission` tests (`ROLE_ADMIN_*` not set).
+- HTML report was not copied into the repo because the suite did not pass. No commit/push.
+
+
+### Update 2026-12-30 - Task 2 role split and least-privilege suite
+- Console (manual, not changed in code): created `task2-readonly-role` with one Items rule, Read + List only on `/Candidate GitHub Access/login/avishaaz1/MySecret`. Associated `avishai-api-key` with `task2-readonly-role` and removed it from `avishai-role`. `gateway-lab-key` remains on `avishai-role`, which is now Gateway-only. No extra permissions were granted to make tests pass.
+- Suite design: in `api-key` mode, navigation asserts that Home, Items and Gateways open and that Users & Auth Methods, Access Roles and Targets are absent. Admin navigation remains only for `github` / `manual` modes. The role-permissions file no longer calls `list-roles` (this identity has no Access Roles read permission). Delete is verified by the create and delete tests. The optional `delete-permission` tests and the unused ROLE_ADMIN helpers were removed as redundant with the core delete test and the Task 2 negative test.
+- Intermediate full runs after that design change still failed on console sign-in throttling and on the empty-folder UI check. `ItemsPage.expectSecretNotListed` now treats both the "This folder is empty" heading and an empty table (no item rows) as not listed, and does not scroll in that state.
+- Cleanup before the passing run: found 0 leftovers under `/.../playwright-tests`. After the suite, cleanup again found 0 leftovers.
+- Full suite (`LOGIN_MODE=api-key`, 2026-12-30, 3.8m): **11 passed, 0 failed, 0 skipped**.
+- Passed: permitted navigation (Home, Items, Gateways); admin sections absent (Users & Auth Methods, Access Roles, Targets); create; read list; read value; delete; Task 2 read-only create refused.
+- Redacted sample output saved in `docs/playwright-suite-run-2026-12-30.md`. The HTML report stays local (`playwright-report/` is gitignored). A scan of that report found none of the Access ID / Access Key values from `.env`. No commit/push.
+
+
+### Update 2026-12-30 - Pre-commit documentation and Gateway digest pin
+- `.env.example` now lists `GATEWAY_ACCESS_ID/KEY` and uses clearly fake placeholders. Variable groups are labeled: `AKEYLESS_*` Playwright test identity, `GATEWAY_*` Gateway identity, `TASK2_*` Task 2 read-only identity.
+- `docker image inspect akeyless/gateway:latest` reported RepoDigest `sha256:6ba4051c4476fc4bb0cd38c1cda60cf0a0b13085cc1ee229d5b711a61236e725`. The running lab container already used that same image id. `docker/docker-compose.yml` is pinned to `akeyless/gateway:latest@sha256:6ba4051c4476fc4bb0cd38c1cda60cf0a0b13085cc1ee229d5b711a61236e725`. The earlier Task 3 digest belonged to `akeyless/base` and is historical only.
+- Broken Hebrew overview links were removed from `README.md` and `docs/PROJECT_OVERVIEW.en.md`. The Hebrew overview file was not created.
+- Root README now describes a fresh-clone Playwright run, including `TASK2_*` as required for a complete suite with no skipped tests. Task 4 creation, SQL, TTL, Gateway ports, SDK fetch, expiry check and cleanup are documented with secret placeholders.
+- Akeyless keys were not rotated in this change. No commit/push.

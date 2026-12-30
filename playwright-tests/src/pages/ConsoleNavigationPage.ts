@@ -1,5 +1,5 @@
-import type { Locator, Page } from "@playwright/test";
-import { ConsoleSection } from "../config/enums";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { ConsoleSection, Timeout } from "../config/enums";
 import { BasePage } from "./BasePage";
 
 // The URL each section opens (checked against the live console). If Akeyless renames a route,
@@ -36,5 +36,11 @@ export class ConsoleNavigationPage extends BasePage {
     await this.clickWhenReady(this.sectionLink(section), `"${section}" menu link`);
     // 2. The browser moved to the section.
     await this.expectUrl(SECTION_URL[section]);
+  }
+
+  // Least-privilege check: this section must not appear in the left menu.
+  async expectSectionAbsent(section: ConsoleSection): Promise<void> {
+    await this.waitForElementWithAssert(this.navigation, Timeout.PAGE_LOAD, "Left navigation");
+    await expect(this.sectionLink(section), `"${section}" menu link should be absent`).toHaveCount(0);
   }
 }

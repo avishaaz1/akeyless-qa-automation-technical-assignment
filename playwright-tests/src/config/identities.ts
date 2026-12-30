@@ -10,8 +10,8 @@ const IDENTITY_ENV_KEYS: Record<AccessIdentity, { accessId: EnvKey[]; accessKey:
     accessKey: [EnvKey.ACCESS_KEY, EnvKey.CLI_ACCESS_KEY, EnvKey.ADMIN_ACCESS_KEY],
   },
   [AccessIdentity.READ_ONLY]: {
-    accessId: [EnvKey.READ_ONLY_ACCESS_ID],
-    accessKey: [EnvKey.READ_ONLY_ACCESS_KEY],
+    accessId: [EnvKey.TASK2_ACCESS_ID, EnvKey.READ_ONLY_ACCESS_ID],
+    accessKey: [EnvKey.TASK2_ACCESS_KEY, EnvKey.READ_ONLY_ACCESS_KEY],
   },
   [AccessIdentity.SCRIPT]: {
     accessId: [EnvKey.SCRIPT_ACCESS_ID],
@@ -20,10 +20,6 @@ const IDENTITY_ENV_KEYS: Record<AccessIdentity, { accessId: EnvKey[]; accessKey:
   [AccessIdentity.GATEWAY]: {
     accessId: [EnvKey.GATEWAY_ACCESS_ID],
     accessKey: [EnvKey.GATEWAY_ACCESS_KEY],
-  },
-  [AccessIdentity.ROLE_ADMIN]: {
-    accessId: [EnvKey.ROLE_ADMIN_ACCESS_ID],
-    accessKey: [EnvKey.ROLE_ADMIN_ACCESS_KEY],
   },
 };
 

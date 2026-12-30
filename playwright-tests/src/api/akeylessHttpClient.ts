@@ -29,7 +29,7 @@ export interface AkeylessHttpClientOptions {
 }
 
 // Lowest layer of the API helpers: authenticates once and sends JSON requests.
-// Feature-specific calls live in ItemsApi and RolesApi, which use this class.
+// Feature-specific calls live in ItemsApi, which uses this class.
 export class AkeylessHttpClient {
   private token: string | undefined;
 

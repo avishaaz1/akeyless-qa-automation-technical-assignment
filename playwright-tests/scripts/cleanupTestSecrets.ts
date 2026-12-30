@@ -1,5 +1,5 @@
-// Deletes leftover test secrets from the candidate folder (for example after runs where the key
-// could not delete them). Run it with:
+// Deletes leftover test secrets from CANDIDATE_PATH (the same folder the tests create secrets in).
+// Run it with:
 //   npm run cleanup:dry-run   -> only lists what would be deleted
 //   npm run cleanup           -> deletes
 // Only direct children whose name starts with "<SECRET_NAME>-" (default "PlaywrightSecret-") are touched.

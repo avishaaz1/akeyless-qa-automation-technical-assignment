@@ -57,7 +57,7 @@ Decision test for a new piece of code:
 7. **Formatting.** Prettier decides (`npm run format`); do not hand-format. Line endings in the working tree may be CRLF on Windows; when an edit tool cannot match multi-line text, rewrite the whole file rather than using fragile string replacement.
 8. **Definition of done for any change** (run from `playwright-tests/`):
    - `npm.cmd run typecheck` and `npm.cmd run format:check` pass on Windows PowerShell (`npm run ...` elsewhere).
-   - Affected specs run green (`$env:LOGIN_MODE='api-key'`; clear a stale `PLAYWRIGHT_BROWSERS_PATH` first). If a failure is a known permission limit (401 on `delete-item` / `set-role-rule`), say so instead of "fixing" the code.
+   - Affected specs run green (`$env:LOGIN_MODE='api-key'`; clear a stale `PLAYWRIGHT_BROWSERS_PATH` first). If a failure is a known permission limit (401 on `delete-item`), say so instead of "fixing" the code.
    - README / CONTRIBUTING / docs updated if behavior, structure or commands changed.
    - Final answer contains the summary required in section 12.
 9. **Destructive shell commands** (recursive deletes, `git reset --hard`, force push) are never run without the user's approval.
@@ -119,9 +119,8 @@ Existing building blocks. Use them; extend them; do not re-implement them.
 | create a secret (UI / API) | `createStaticSecretViaUi` / `createSecretViaApi` in `flows/secretFlows.ts` |
 | clean up created secrets | `createdSecretsTracker` fixture (+ `deleteTrackedSecrets`) |
 | unique name / throw-away value | `utils/nameGenerator.ts` (`generateUniqueName`), `buildRandomTestSecret` |
-| a temporary party (role + key) with chosen permissions | `createTemporaryIdentity` in `flows/temporaryIdentityFlows.ts` + `createdIdentitiesTracker` fixture (needs `AccessIdentity.ROLE_ADMIN`) |
 | any waiting time | `Timeout` enum in `config/enums.ts` |
-| call Akeyless | `AkeylessHttpClient.call(ApiEndpoint.X, body)` through `ItemsApi` / `RolesApi` |
+| call Akeyless | `AkeylessHttpClient.call(ApiEndpoint.X, body)` through `ItemsApi` |
 | another API identity | `apiClientFor(AccessIdentity.X)` fixture |
 | log safely | `logger`, `logTestValue` |
 

@@ -24,8 +24,9 @@ services:
       start_period: 10s
 
   akeyless-gateway:
-    # EXPERIMENT: current official image, with a dedicated Gateway identity (API key).
-    image: akeyless/gateway:latest
+    # Same local image previously run as akeyless/gateway:latest, pinned to the RepoDigest
+    # reported by `docker image inspect` on 2026-12-30.
+    image: akeyless/gateway:latest@sha256:6ba4051c4476fc4bb0cd38c1cda60cf0a0b13085cc1ee229d5b711a61236e725
     container_name: lab-akeyless-gateway
     environment:
       # Unique name so this Gateway is easy to find in the shared account's Gateways list.

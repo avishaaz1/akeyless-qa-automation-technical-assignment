@@ -1,11 +1,8 @@
 import { test as base, type Page } from "@playwright/test";
 import { AkeylessHttpClient } from "../api/akeylessHttpClient";
 import { ItemsApi } from "../api/itemsApi";
-import { RolesApi } from "../api/rolesApi";
-import { CreatedIdentitiesTracker } from "../test-data/createdIdentitiesTracker";
 import { CreatedSecretsTracker } from "../test-data/createdSecretsTracker";
 import { deleteTrackedSecrets } from "../flows/secretFlows";
-import { deleteTrackedIdentities } from "../flows/temporaryIdentityFlows";
 import { signInToConsole } from "../flows/signIn";
 import { AccessIdentity } from "../config/enums";
 import { getEnv, type TestEnv } from "../config/env";
@@ -25,8 +22,6 @@ interface TestFixtures {
   createStaticSecretPage: CreateStaticSecretPage;
   /** Every path registered here is deleted (API delete-item) after the test, even when the test failed. */
   createdSecretsTracker: CreatedSecretsTracker;
-  /** Every temporary role + key registered here is deleted after the test (needs the ROLE_ADMIN identity). */
-  createdIdentitiesTracker: CreatedIdentitiesTracker;
 }
 
 interface WorkerFixtures {
@@ -36,7 +31,6 @@ interface WorkerFixtures {
   /** API connection of the default identity (the one the tests run as). */
   akeylessHttp: AkeylessHttpClient;
   itemsApi: ItemsApi;
-  rolesApi: RolesApi;
 }
 
 export const test = base.extend<TestFixtures, WorkerFixtures>({
@@ -84,13 +78,6 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     { scope: "worker" },
   ],
 
-  rolesApi: [
-    async ({ akeylessHttp }, use) => {
-      await use(new RolesApi(akeylessHttp));
-    },
-    { scope: "worker" },
-  ],
-
   authenticatedPage: async ({ page, context, env, headless }, use, testInfo) => {
     await signInToConsole({ page, context, env, testInfo, isHeadless: headless });
     await use(page);
@@ -116,20 +103,6 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     const notDeleted = await deleteTrackedSecrets(itemsApi, tracker);
     for (const path of notDeleted) {
       testInfo.annotations.push({ type: "cleanup-failed", description: path });
-    }
-  },
-
-  createdIdentitiesTracker: async ({ apiClientFor }, use, testInfo) => {
-    const tracker = new CreatedIdentitiesTracker();
-    await use(tracker);
-
-    // Teardown: nothing to do (and no ROLE_ADMIN key needed) when the test created no identity.
-    if (tracker.list().length === 0) {
-      return;
-    }
-    const notDeleted = await deleteTrackedIdentities(apiClientFor(AccessIdentity.ROLE_ADMIN), tracker);
-    for (const authMethodName of notDeleted) {
-      testInfo.annotations.push({ type: "cleanup-failed", description: authMethodName });
     }
   },
 });

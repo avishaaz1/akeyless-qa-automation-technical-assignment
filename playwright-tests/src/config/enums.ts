@@ -1,5 +1,5 @@
 // The single place for every fixed name used by the tests: .env keys, Akeyless API endpoints,
-// permissions, console menu labels and identities. Nothing else in the project should contain these
+// console menu labels and identities. Nothing else in the project should contain these
 // as raw strings. To support something new, ADD a member here first, then use it.
 
 // ---------------------------------------------------------------------------------------------
@@ -21,14 +21,15 @@ export enum EnvKey {
   ADMIN_ACCESS_KEY = "ADMIN_ACCESS_KEY",
 
   // Other identities (see AccessIdentity)
+  // TASK2_* is the Task 2 read-only key (avishai-api-key). READONLY_* remains an accepted alias.
+  TASK2_ACCESS_ID = "TASK2_ACCESS_ID",
+  TASK2_ACCESS_KEY = "TASK2_ACCESS_KEY",
   READ_ONLY_ACCESS_ID = "READONLY_ACCESS_ID",
   READ_ONLY_ACCESS_KEY = "READONLY_ACCESS_KEY",
   SCRIPT_ACCESS_ID = "SCRIPT_ACCESS_ID",
   SCRIPT_ACCESS_KEY = "SCRIPT_ACCESS_KEY",
   GATEWAY_ACCESS_ID = "GATEWAY_ACCESS_ID",
   GATEWAY_ACCESS_KEY = "GATEWAY_ACCESS_KEY",
-  ROLE_ADMIN_ACCESS_ID = "ROLE_ADMIN_ACCESS_ID",
-  ROLE_ADMIN_ACCESS_KEY = "ROLE_ADMIN_ACCESS_KEY",
 
   // Test data
   CANDIDATE_PATH = "CANDIDATE_PATH",
@@ -65,7 +66,6 @@ export enum AccessIdentity {
   READ_ONLY = "read-only", // can read and list only: used for negative (permission) tests
   SCRIPT = "script", // Task 4 script: reads the dynamic secret only
   GATEWAY = "gateway", // identity of the local Gateway
-  ROLE_ADMIN = "role-admin", // may create/update/delete roles and keys: used to build temporary test identities
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -82,7 +82,6 @@ export enum Timeout {
   PAGE_LOAD = 45_000, // an element that appears after navigating (sign-in page, folder toolbar, list, external sites)
   LOGIN = 60_000, // after submitting credentials until the console menu is visible
   LIST_SEARCH = 60_000, // scrolling a long folder list until the wanted row shows up
-  PERMISSION_PROPAGATION = 30_000, // a new permission becoming effective in the API
   RETRY_PROBE = 1_000, // one short check inside a retry loop
   ACTION = 30_000, // Playwright click / fill
   NAVIGATION = 60_000, // page.goto
@@ -101,36 +100,6 @@ export enum ApiEndpoint {
   DESCRIBE_ITEM = "describe-item",
   GET_SECRET_VALUE = "get-secret-value",
   LIST_ITEMS = "list-items",
-  // roles
-  ASSOC_ROLE_AUTH_METHOD = "assoc-role-am",
-  CREATE_ROLE = "create-role",
-  DELETE_ROLE = "delete-role",
-  LIST_ROLES = "list-roles",
-  SET_ROLE_RULE = "set-role-rule",
-  // auth methods (the "keys")
-  CREATE_API_KEY_AUTH_METHOD = "auth-method-create-api-key",
-  DELETE_AUTH_METHOD = "auth-method-delete",
-}
-
-// ---------------------------------------------------------------------------------------------
-// Permissions of an Access Role.
-// ---------------------------------------------------------------------------------------------
-export enum RoleCapability {
-  READ = "read",
-  LIST = "list",
-  CREATE = "create",
-  UPDATE = "update",
-  DELETE = "delete",
-  DENY = "deny",
-}
-
-// What a role rule applies to. NOTE: `delete` on a role-rule does NOT let you delete items;
-// for items it must be in an item-rule.
-export enum RuleType {
-  ITEM_RULE = "item-rule",
-  ROLE_RULE = "role-rule",
-  AUTH_METHOD_RULE = "auth-method-rule",
-  TARGET_RULE = "target-rule",
 }
 
 // ---------------------------------------------------------------------------------------------

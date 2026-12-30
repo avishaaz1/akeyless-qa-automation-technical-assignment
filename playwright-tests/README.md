@@ -2,8 +2,9 @@
 
 ## Quick start (one click)
 
-1. Copy `../.env.example` to `../.env` (repository root) and fill in `AKEYLESS_ACCESS_ID`, `AKEYLESS_ACCESS_KEY`
-   and `CANDIDATE_PATH`. Never commit `.env`.
+1. Copy `../.env.example` to `../.env` (repository root) and fill in `AKEYLESS_ACCESS_ID`, `AKEYLESS_ACCESS_KEY`,
+   `TASK2_ACCESS_ID`, `TASK2_ACCESS_KEY` and `CANDIDATE_PATH`. Never commit `.env`.
+   `TASK2_*` is required for the complete suite with no skipped tests.
 2. Run the launcher. It installs dependencies and the Chromium browser, runs the tests and opens the HTML report:
 
 | OS | Command |
@@ -30,28 +31,32 @@ secrets that test created through the API (`delete-item`), even when the test fa
 | `create-static-secret.spec.ts` | User creates a static secret in the UI; it is listed in the folder and stores the typed value | UI + API |
 | `read-static-secret.spec.ts` | An existing secret is shown in the folder list | API precondition + UI |
 | `read-static-secret.spec.ts` | The secret value can be read through the API and matches the created value (written to the log, masked) | API |
-| `console-navigation.spec.ts` | Each left-menu section (`ConsoleSection`) opens its page: one test per section | UI |
-| `role-permissions.spec.ts` | The access role is granted delete permission on the candidate folder | API (`set-role-rule`) |
+| `console-navigation.spec.ts` | In `api-key` mode the permitted sections (Home, Items, Gateways) open, and admin sections are absent | UI |
+| `role-permissions.spec.ts` | The Task 2 read-only identity is refused (401/403) when it tries to create a secret | API |
 | `delete-static-secret.spec.ts` | A deleted secret no longer exists in the API and is not listed in the folder | API precondition + API + UI |
-| `delete-permission.spec.ts` | A brand-new key whose role has `delete` can delete a secret | API (new role + key, then `delete-item`) |
-| `delete-permission.spec.ts` | A brand-new key with only read + list is refused (401/403) when deleting; the secret stays | API |
 
 Every test also has a plain-language `description` annotation, shown in the HTML report.
 Run one file: `npx playwright test tests/delete-static-secret.spec.ts`.
 Run one test by title: `npx playwright test -g "fetch the secret value"`.
 
+Last full run (`LOGIN_MODE=api-key`, 2026-12-30): **11 passed, 0 failed, 0 skipped**, 3.8 minutes.
+Redacted sample output: [docs/playwright-suite-run-2026-12-30.md](../docs/playwright-suite-run-2026-12-30.md).
+
 ### Permissions needed
 
-The API key's Access Role needs these capabilities in the **item rule** on `CANDIDATE_PATH/*`:
-`read, list, create, update` and, for the delete test and cleanup, `delete`.
-- The permissions test edits the role `ACCESS_ROLE_NAME` (default `<CANDIDATE_PATH>/avishai-role`). It is idempotent:
-  if `delete` is already granted it only verifies it. If the key may not edit its own role (401), only that test fails;
-  the other tests are independent and still run.
+The Playwright API key (`AKEYLESS_ACCESS_ID` / `AKEYLESS_ACCESS_KEY`, auth method `deleteTestKey`) is associated with
+`playwright-test-role`. That role needs these capabilities in the **item rule** on `CANDIDATE_PATH/*` (Apply Recursive).
+Default folder: `/Candidate GitHub Access/login/avishaaz1/playwright-tests`.
+Capabilities: `read, list, create, update, delete`.
+- Delete is verified by the create and delete tests, not by reading the role. The test identity has no Access Roles
+  read permission, so `list-roles` does not return `playwright-test-role`.
 - A `delete` in a *role rule* does not count. It must be the *item rule*.
-- `delete-permission.spec.ts` builds a temporary role + key for each test, so it needs an extra identity that may create
-  and edit roles and keys: `ROLE_ADMIN_ACCESS_ID` / `ROLE_ADMIN_ACCESS_KEY` in `.env` (skipped when not set). The normal
-  test key cannot do it: it can create a role and a key, but `set-role-rule` and every delete return 401. The temporary
-  role + key are deleted after each test by the `createdIdentitiesTracker` fixture.
+- In `api-key` mode the console sidebar shows only Home, Items and Gateways. Users & Auth Methods, Access Roles and
+  Targets are asserted as absent.
+- Task 2 identity: `TASK2_ACCESS_ID` / `TASK2_ACCESS_KEY` (`avishai-api-key`) with `task2-readonly-role`
+  (Read + List on `/Candidate GitHub Access/login/avishaaz1/MySecret` only). The negative test expects create in
+  `CANDIDATE_PATH` to be refused.
+- Task 3 identity: `gateway-lab-key` stays on `avishai-role`. That role is Gateway-only after the Task 2 split.
 
 ### Log of the secret value ("fetch the value" test)
 
@@ -115,7 +120,7 @@ Parameterize the name and path: `SECRET_NAME` (name prefix) and `CANDIDATE_PATH`
   the HTML report. API-only tests (e.g. role permissions) have no browser page, so they have a trace of
   the API calls but no screenshot; the error message shows the operation and HTTP status.
 - Console output uses the prefix `[akeyless-e2e]`. API errors show the operation and HTTP status, never the request body.
-- A `401` from `delete-item` / `set-role-rule` is a permissions problem of the key (see "Permissions needed"), not a test bug.
+- A `401` from `delete-item` is a permissions problem of the key (see "Permissions needed"), not a test bug.
 
 ## Keeping secrets out of logs, traces and reports
 
@@ -134,33 +139,28 @@ tests/
   create-static-secret.spec.ts   create in the UI, verify in UI and API
   read-static-secret.spec.ts     list in the UI, fetch the value
   delete-static-secret.spec.ts   delete, verify in API and UI
-  console-navigation.spec.ts     every left-menu section opens (one test per ConsoleSection)
-  role-permissions.spec.ts       grant delete on the candidate folder
-  delete-permission.spec.ts      a new key with / without delete: deletion works / is refused
+  console-navigation.spec.ts     permitted sections open; admin sections absent in api-key mode
+  role-permissions.spec.ts       Task 2 read-only identity cannot create a secret
 src/
-  config/enums.ts              ALL fixed names and waiting times: EnvKey, LoginMode, AccessIdentity, Timeout, ApiEndpoint, RoleCapability, RuleType, NewItemOption, ConsoleSection
+  config/enums.ts              ALL fixed names and waiting times: EnvKey, LoginMode, AccessIdentity, Timeout, ApiEndpoint, NewItemOption, ConsoleSection
   config/envReader.ts          loads .env, firstDefined / required helpers
-  config/identities.ts         which .env keys belong to which identity (default, read-only, script, gateway, role-admin)
+  config/identities.ts         which .env keys belong to which identity (default, read-only, script, gateway)
   config/env.ts                read and validate .env into one TestEnv object
   setup/globalSetup.ts         fail fast with a clear message when .env is incomplete
   utils/logger.ts              logger with redaction, masked value logging
   utils/nameGenerator.ts       unique names, throw-away values
   api/akeylessHttpClient.ts    low-level REST client (auth, POST JSON, API errors)
   api/itemsApi.ts              secret value, create, exists, delete, list
-  api/rolesApi.ts              create / delete roles, connect to a key, read and set role rules (permissions)
-  api/authMethodsApi.ts        create an API-key auth method (returns its credentials once), delete it
   pages/BasePage.ts            shared UI helpers: waitForElementWithAssert, typeSecretWithoutReporting
   pages/LoginPage.ts           Akeyless sign-in page: api-key, GitHub OIDC and manual login
   pages/GitHubLoginPage.ts     github.com sign-in page (used by the GitHub OIDC login)
-  pages/ConsoleNavigationPage.ts   left menu: open a section (Home, Items, Access Roles, ...)
+  pages/ConsoleNavigationPage.ts   left menu: open a permitted section, assert an admin section is absent
   pages/ItemsPage.ts           folder list: open, create button, secret listed / not listed
   pages/CreateStaticSecretPage.ts   the "create static secret" form
   flows/secretFlows.ts         reusable flows: create in UI, create via API, delete tracked
   flows/signIn.ts              chooses the login mode
-  flows/temporaryIdentityFlows.ts   build a temporary role + key with chosen permissions; delete them afterwards
   test-data/secretData.ts      TestSecret model and builders
   test-data/createdSecretsTracker.ts   remembers what was created, for cleanup
-  test-data/createdIdentitiesTracker.ts   remembers temporary roles + keys, for cleanup
   fixtures/akeylessFixtures.ts Playwright fixtures wiring everything together
 scripts/cleanupTestSecrets.ts  manual cleanup of leftovers
 ```
@@ -175,7 +175,7 @@ naming, what every test contains): see [CONTRIBUTING.md](CONTRIBUTING.md).
   `AkeylessHttpClient.call(endpoint, body)`, so authentication and error handling are never repeated.
 - **A new party** (another key): add an `AccessIdentity` + its row in `config/identities.ts`; a test then does
   `apiClientFor(AccessIdentity.READ_ONLY)` to act as that party (example: the negative test in `role-permissions.spec.ts`,
-  skipped until `READONLY_ACCESS_ID` / `READONLY_ACCESS_KEY` are set).
+  which uses `TASK2_ACCESS_ID` / `TASK2_ACCESS_KEY`; `READONLY_*` are accepted aliases).
 - **A new console option** to click: `ItemsPage.openNewItemForm(NewItemOption.X)` works for every entry of the "New" menu.
 - **Same code style for everyone**: Prettier (`npm run format`, `npm run format:check`), `.editorconfig`, and CONTRIBUTING.md.
 
@@ -204,7 +204,7 @@ naming, what every test contains): see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 - **CRUD**: add `updateSecretValue` and `deleteSecretViaUi` to `ItemsPage` and flows in `secretFlows.ts`. Each test creates
   its own item, so tests stay independent and can run in parallel .
-- **Negative / RBAC**: add a second, read-only API key (`READONLY_ACCESS_ID/KEY`) and assert that `createStaticSecret` /
+- **Negative / RBAC**: add a second, read-only API key (`TASK2_ACCESS_ID/KEY`) and assert that `createStaticSecret` /
   `deleteItem` return **401/403**. With an invalid key assert **401** from `auth`. These are fast API tests with no browser.
 - **More item types**: new page objects for JSON / key-value secrets and dynamic secrets, reusing the same fixtures and flows.
 - **CI**: `CI=true` enables one retry; publish `playwright-report/` as an artifact; pass the key as a CI secret.
