@@ -2,6 +2,7 @@
 
 Goal: everyone writes tests the same way, so any engineer can open any file and know what to expect.
 Before a commit run `npm run format` and `npm run typecheck` (format check: `npm run format:check`).
+Project-wide setup and run commands live in the repository root (`scripts/project.mjs`, `setup.cmd` / `setup.sh`, `run-all.cmd` / `run-all.sh`). Run them from the repository root.
 
 ## 1. Where does code go?
 

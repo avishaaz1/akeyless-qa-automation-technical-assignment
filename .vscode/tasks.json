@@ -1,0 +1,102 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Setup project",
+      "type": "shell",
+      "command": "node",
+      "args": ["${workspaceFolder}/scripts/project.mjs", "setup"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": ["$tsc"]
+    },
+    {
+      "label": "Doctor: check environment",
+      "type": "shell",
+      "command": "node",
+      "args": ["${workspaceFolder}/scripts/project.mjs", "doctor"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Run all",
+      "type": "shell",
+      "command": "node",
+      "args": ["${workspaceFolder}/scripts/project.mjs", "run-all", "--no-report"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": ["$tsc"]
+    },
+    {
+      "label": "Playwright: full suite",
+      "type": "shell",
+      "command": "node",
+      "args": ["${workspaceFolder}/scripts/project.mjs", "test"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Playwright: full suite (headed)",
+      "type": "shell",
+      "command": "node",
+      "args": ["${workspaceFolder}/scripts/project.mjs", "test-headed"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Playwright: open HTML report",
+      "type": "shell",
+      "command": "node",
+      "args": ["${workspaceFolder}/scripts/project.mjs", "report"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "isBackground": true
+    },
+    {
+      "label": "Playwright: role permissions",
+      "type": "shell",
+      "command": "node",
+      "args": ["${workspaceFolder}/playwright-tests/node_modules/@playwright/test/cli.js", "test", "tests/role-permissions.spec.ts"],
+      "options": { "cwd": "${workspaceFolder}/playwright-tests" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Cleanup: dry run",
+      "type": "shell",
+      "command": "node",
+      "args": ["${workspaceFolder}/scripts/project.mjs", "cleanup-dry-run"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Cleanup: delete leftovers",
+      "type": "shell",
+      "command": "node",
+      "args": ["${workspaceFolder}/scripts/project.mjs", "cleanup"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Docker: start Gateway + Postgres",
+      "type": "shell",
+      "command": "node",
+      "args": ["${workspaceFolder}/scripts/project.mjs", "docker-up"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Dynamic secret demo",
+      "type": "shell",
+      "command": "node",
+      "args": ["${workspaceFolder}/scripts/project.mjs", "demo"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": ["$tsc"]
+    },
+    {
+      "label": "Dynamic secret: verify expiry",
+      "type": "shell",
+      "command": "node",
+      "args": ["${workspaceFolder}/scripts/project.mjs", "demo-verify-expiry"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": ["$tsc"]
+    }
+  ]
+}

@@ -2,10 +2,13 @@
 
 ## Quick start (one click)
 
+Preferred project-wide setup is at the repository root: `setup.cmd` / `setup.sh`, then `run-all.cmd` / `run-all.sh`.
+See the root [README.md](../README.md).
+
 1. Copy `../.env.example` to `../.env` (repository root) and fill in `AKEYLESS_ACCESS_ID`, `AKEYLESS_ACCESS_KEY`,
    `TASK2_ACCESS_ID`, `TASK2_ACCESS_KEY` and `CANDIDATE_PATH`. Never commit `.env`.
    `TASK2_*` is required for the complete suite with no skipped tests.
-2. Run the launcher. It installs dependencies and the Chromium browser, runs the tests and opens the HTML report:
+2. Or run this folder's launcher. It installs dependencies and the Chromium browser, runs the tests and opens the HTML report:
 
 | OS | Command |
 | --- | --- |
@@ -39,7 +42,7 @@ Every test also has a plain-language `description` annotation, shown in the HTML
 Run one file: `npx playwright test tests/delete-static-secret.spec.ts`.
 Run one test by title: `npx playwright test -g "fetch the secret value"`.
 
-Last full run (`LOGIN_MODE=api-key`, 2026-12-30): **11 passed, 0 failed, 0 skipped**, 3.8 minutes.
+Last full run (`LOGIN_MODE=api-key`, 2026-12-30): **11 passed, 0 failed, 0 skipped**, 3.3 minutes.
 Redacted sample output: [docs/playwright-suite-run-2026-12-30.md](../docs/playwright-suite-run-2026-12-30.md).
 
 ### Permissions needed
@@ -57,6 +60,8 @@ Capabilities: `read, list, create, update, delete`.
   (Read + List on `/Candidate GitHub Access/login/avishaaz1/MySecret` only). The negative test expects create in
   `CANDIDATE_PATH` to be refused.
 - Task 3 identity: `gateway-lab-key` stays on `avishai-role`. That role is Gateway-only after the Task 2 split.
+- Task 4 identity: `SCRIPT_ACCESS_ID` / `SCRIPT_ACCESS_KEY` is a separate Dynamic Secret demo key. It is not used by this suite.
+  The Gateway allow-list grants that identity only `dynamic_secret`.
 
 ### Log of the secret value ("fetch the value" test)
 

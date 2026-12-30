@@ -1,6 +1,7 @@
 # Task 3: local Akeyless Gateway + PostgreSQL.
-# Run from this folder so the shared root .env is used:
-#   docker compose --env-file ../.env up -d
+# Preferred: from the repository root, `node scripts/project.mjs docker-up`
+# (Compose uses `-f docker/docker-compose.yml --env-file .env`).
+# Manual alternative from this folder: `docker compose --env-file ../.env up -d`
 # "${VAR:?msg}" makes Compose fail fast if a required value is missing in .env.
 
 services:
@@ -33,13 +34,13 @@ services:
       CLUSTER_NAME: ${GATEWAY_CLUSTER_NAME:-avishai-local-gw}
       # URL the Akeyless console uses to reach this Gateway.
       CLUSTER_URL: http://localhost:8000
-      # Gateway identity (dedicated API key, separate from the CLI/script key).
+      # Gateway identity (dedicated API key). Separate from the Playwright test key and the Task 4 script key.
       GATEWAY_ACCESS_ID: ${GATEWAY_ACCESS_ID:?Set GATEWAY_ACCESS_ID in .env}
       GATEWAY_ACCESS_KEY: ${GATEWAY_ACCESS_KEY:?Set GATEWAY_ACCESS_KEY in .env}
-      # Who may manage this Gateway (create dynamic secrets, etc.). Without this, only the
-      # Gateway's own identity is allowed and the CLI key gets "NotAllowedForThisGateway".
-      # Uses the CLI/script key's Access ID (not a secret) from .env.
-      ALLOWED_ACCESS_PERMISSIONS: '[{"name":"lab-admin","access_id":"${AKEYLESS_ACCESS_ID:?Set AKEYLESS_ACCESS_ID in .env}","permissions":["admin"]}]'
+      # Dedicated dynamic-secret script identity. Permission is dynamic_secret only (not admin).
+      # Without this allow-list, only the Gateway's own identity is allowed and the script key
+      # gets "NotAllowedForThisGateway". Access ID comes from .env; it is not a secret.
+      ALLOWED_ACCESS_PERMISSIONS: '[{"name":"dynamic-secret-script","access_id":"${SCRIPT_ACCESS_ID:?Set SCRIPT_ACCESS_ID in .env}","permissions":["dynamic_secret"]}]'
     ports:
       - "5696:5696"   # KMIP port, as in the console wizard
       - "8000:8000"   # Gateway configuration API

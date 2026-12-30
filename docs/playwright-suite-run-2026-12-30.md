@@ -1,11 +1,44 @@
-# Playwright suite run — 2026-12-30
+# Verified run — 2026-12-30
 
-Redacted sample output from the full Task 5 run. Access IDs, access keys, tokens and secret values are omitted.
-Throw-away test secret values were already masked by the logger (`valu***(N chars)`).
+Redacted record of the latest verified project run. Access IDs, access keys, tokens, passwords, temporary database usernames and secret values are omitted.
 
-## Command
+## Latest verified run
 
-From `playwright-tests/`:
+Command, from the repository root:
+
+```
+node scripts/project.mjs run-all --no-report
+```
+
+### run-all summary
+
+| Step | Result |
+| --- | --- |
+| tools | passed |
+| env | passed |
+| dependencies | passed |
+| docker-up | passed |
+| cleanup | passed |
+| test | passed |
+| demo | passed |
+
+### Playwright
+
+- Mode: `LOGIN_MODE=api-key`
+- Result: **11 passed, 0 failed, 0 skipped**, 3.3 minutes
+- Cleanup: passed
+
+### Dynamic Secret demo
+
+- Authenticated with the dedicated script identity
+- Received a temporary DB user with TTL 5 minutes
+- Connected to PostgreSQL
+
+## Earlier Playwright run (same date)
+
+An earlier suite-only run on 2026-12-30 also passed **11/11**, in 3.8 minutes. That earlier run is kept below as historical sample output. It is not the latest verified run.
+
+Command for the earlier run, from `playwright-tests/`:
 
 ```
 $env:LOGIN_MODE = 'api-key'
@@ -13,14 +46,14 @@ npm.cmd run cleanup
 npm.cmd test
 ```
 
-## Cleanup before the suite
+Cleanup before the earlier suite:
 
 ```
 [akeyless-e2e] INFO Found 0 test secret(s) under /Candidate GitHub Access/login/avishaaz1/playwright-tests
 [akeyless-e2e] INFO Deleted 0, failed 0
 ```
 
-## Suite result
+Earlier suite result:
 
 ```
 Running 11 tests using 2 workers
@@ -40,15 +73,14 @@ Running 11 tests using 2 workers
   11 passed (3.8m)
 ```
 
-## Cleanup after the suite
+Cleanup after the earlier suite:
 
 ```
 [akeyless-e2e] INFO Found 0 test secret(s) under /Candidate GitHub Access/login/avishaaz1/playwright-tests
 [akeyless-e2e] INFO Deleted 0, failed 0
 ```
 
-## Notes
-
+Notes for the earlier run:
 - Date: 2026-12-30
 - Mode: `LOGIN_MODE=api-key`
 - Result: 11 passed, 0 failed, 0 skipped, duration 3.8 minutes

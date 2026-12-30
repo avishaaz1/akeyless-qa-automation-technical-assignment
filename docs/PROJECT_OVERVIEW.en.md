@@ -27,7 +27,7 @@ docker/                 Task 3-4  Docker Compose: Postgres + Gateway
 dynamic-secret-demo/    Task 4    standalone script (Akeyless SDK + pg)
 playwright-tests/       Task 5    the test project
   src/config/             enums, .env reading, identities (who calls the API)
-  src/api/                REST client + one class per API area (items, roles)
+  src/api/                REST client + one class per API area (items)
   src/pages/              Page Objects: one class per console screen
   src/flows/              business flows shared by tests (sign in, create / delete a secret)
   src/test-data/          test data model and cleanup tracker
@@ -59,8 +59,9 @@ variable, and one `.gitignore` rule that keeps secrets out of git.
    The Gateway waits for the DB to be healthy (`depends_on: service_healthy`).
    Secrets come only from `.env`.
 3. **Task 4 (dynamic secret).** Target `lab-postgres-target`, dynamic secret with a 5-minute TTL, a dedicated Gateway
-   identity, and a script that: authenticates -> asks the **Gateway** (port 8081) for a temporary user -> connects to
-   Postgres -> runs `SELECT current_user`. Optional check that the user is revoked after the TTL.
+   identity, and a dedicated script identity (`SCRIPT_ACCESS_ID/KEY`). The Gateway allow-list grants that script
+   identity only `dynamic_secret`. The script authenticates -> asks the **Gateway** (port 8081) for a temporary user ->
+   connects to Postgres -> runs `SELECT current_user`. Optional check that the user is revoked after the TTL.
 4. **Task 5 (Playwright)** evolved in steps:
    1. First version: one test, API-key login, create a secret in the UI, verify, delete.
    2. Found that Playwright records `Fill "<key>"` in traces -> built the "secret never reaches the report" mechanism.
@@ -108,9 +109,20 @@ Example: *"user creates a static secret in the UI"*
 ## 5. How to run
 
 ```
+# From the repository root, after filling .env:
+node scripts/project.mjs setup
+node scripts/project.mjs doctor
+node scripts/project.mjs run-all --no-report
+```
+
+`run-all` order: tool checks, `.env` name checks, dependency checks, Docker start if needed, cleanup, Playwright suite, Dynamic Secret demo.
+Expected results: Playwright **11 passed, 0 failed, 0 skipped**; the demo authenticates with the script identity, receives a temporary Postgres user with TTL 5 minutes, and connects to Postgres.
+Commands must be run from the repository root. A shell `LOGIN_MODE` that conflicts with `.env` is reported and the command stops.
+`GITHUB_PASSWORD` is required only when `LOGIN_MODE=github`.
+
+```
+# Playwright-only:
 cd playwright-tests
-copy ..\.env.example ..\.env     (then fill in values)  |  Windows: double-click run-tests.cmd
-npm install
 npm test                         # headless
 npm run test:headed              # visible browser
 npm run report                   # HTML report
@@ -125,6 +137,9 @@ npm run format / typecheck
   into traces and reports. Scanned traces and the HTML report for the key and the GitHub password: 0 matches.
 - The logger redacts registered values and `t-...` tokens. Secret values are masked in logs by default.
 - Different identities for different jobs (human, script, gateway, tests): least privilege.
+  Playwright uses `AKEYLESS_*` (`deleteTestKey` + `playwright-test-role`). Task 2 uses `TASK2_*`
+  (`avishai-api-key` + `task2-readonly-role`). The Gateway uses `GATEWAY_*`. The Dynamic Secret demo uses
+  `SCRIPT_*`, and Compose grants that Access ID only `dynamic_secret`.
 
 ## 7. Questions you will be asked (and the answers)
 
@@ -217,7 +232,7 @@ Same style and same rules for every engineer: reviews are about logic, not forma
   sections are asserted as absent. The key cannot list its own Access Role.
 - **Many leftover secrets** make the virtualized list slow to scroll; keep the folder small.
 - **GitHub login** is not suitable for unattended CI (2FA, bot detection).
-- **Credentials shared in chat/screenshots during development should be rotated.**
+- Keys that were exposed during development were rotated. Current values live only in the local `.env`.
 - The read-only negative test uses `TASK2_ACCESS_ID/KEY` (`avishai-api-key` + `task2-readonly-role`).
 
 ## 9. How to extend

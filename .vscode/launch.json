@@ -2,7 +2,127 @@
   "version": "0.2.0",
   "configurations": [
     {
-      // Runs the "create static secret" spec headed, one worker, no test timeout so breakpoints don't fail the run.
+      "name": "Setup project",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/project.mjs",
+      "args": ["setup"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "Doctor: check environment",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/project.mjs",
+      "args": ["doctor"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "Run all",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/project.mjs",
+      "args": ["run-all", "--no-report"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "Playwright: full suite",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/project.mjs",
+      "args": ["test"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "Playwright: full suite (headed)",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/project.mjs",
+      "args": ["test-headed"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "Playwright: open HTML report",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/project.mjs",
+      "args": ["report"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "Playwright: role permissions",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/playwright-tests/node_modules/@playwright/test/cli.js",
+      "args": ["test", "tests/role-permissions.spec.ts", "--workers=1", "--timeout=0"],
+      "cwd": "${workspaceFolder}/playwright-tests",
+      "console": "integratedTerminal",
+      "autoAttachChildProcesses": true,
+      "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
+    },
+    {
+      "name": "Cleanup: dry run",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/project.mjs",
+      "args": ["cleanup-dry-run"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "Cleanup: delete leftovers",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/project.mjs",
+      "args": ["cleanup"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "Docker: start Gateway + Postgres",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/project.mjs",
+      "args": ["docker-up"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "Dynamic secret demo",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/project.mjs",
+      "args": ["demo"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "Dynamic secret: verify expiry",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/project.mjs",
+      "args": ["demo-verify-expiry"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
       "name": "Playwright: create-static-secret (headed, debug)",
       "type": "node",
       "request": "launch",
@@ -14,7 +134,6 @@
       "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
     },
     {
-      // Signs in through the console "Github" tab; needs GITHUB_USERNAME / GITHUB_PASSWORD in .env.
       "name": "Playwright: create-static-secret (GitHub login)",
       "type": "node",
       "request": "launch",
@@ -27,7 +146,6 @@
       "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
     },
     {
-      // You sign in by hand in the opened browser (any method); the test continues once you are in.
       "name": "Playwright: create-static-secret (manual login)",
       "type": "node",
       "request": "launch",
@@ -40,7 +158,6 @@
       "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
     },
     {
-      // Runs whichever spec file is open in the editor.
       "name": "Playwright: current file (headed, debug)",
       "type": "node",
       "request": "launch",
